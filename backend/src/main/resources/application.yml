@@ -1,0 +1,123 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  servlet:
+    multipart:
+      max-file-size: ${MAX_PDF_SIZE_MB:50}MB
+      max-request-size: ${MAX_PDF_SIZE_MB:50}MB
+
+  application:
+    name: webmind-backend
+
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/webmind}
+    username: ${DATABASE_USERNAME:webmind}
+    password: ${DATABASE_PASSWORD:webmind_secret}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: false
+        jdbc:
+          batch_size: 20
+        order_inserts: true
+        order_updates: true
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    validate-on-migrate: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 5000
+      lettuce:
+        pool:
+          max-active: 10
+          max-idle: 5
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+    consumer:
+      group-id: webmind-backend
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.webmind.*"
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: NON_NULL
+
+# ---- Security ----
+app:
+  jwt:
+    secret: ${JWT_SECRET:fallback_secret_change_this_in_production_minimum_64_chars}
+    expiration-ms: ${JWT_EXPIRATION:86400000}
+
+  ai-service:
+    url: ${AI_SERVICE_URL:http://localhost:8000}
+    connect-timeout: 5000
+    read-timeout: 120000
+
+  cors:
+    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:8501}
+
+  rate-limit:
+    page-process-per-minute: ${PAGE_RATE_LIMIT:10}
+    chat-message-per-minute: ${CHAT_RATE_LIMIT:30}
+
+  limits:
+    max-chat-message-size: ${MAX_CHAT_MESSAGE_SIZE:2000}
+
+  pdf:
+    upload-dir: ${PDF_UPLOAD_DIR:/tmp/webmind_uploads}
+    max-size-mb: ${MAX_PDF_SIZE_MB:50}
+
+# ---- Actuator ----
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  health:
+    redis:
+      enabled: true
+
+# ---- Logging ----
+logging:
+  level:
+    com.webmind: INFO
+    org.springframework.security: WARN
+    org.hibernate.SQL: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
